@@ -1,0 +1,146 @@
+name: 申请泛域名证书
+
+on:
+  workflow_dispatch:
+    inputs:
+      domains:
+        description: '域名列表（每行一个）'
+        required: true
+        type: string
+      dns_provider:
+        description: 'DNS 提供商'
+        required: true
+        type: choice
+        options:
+        - cloudflare
+        - aliyun
+        - tencent
+        - dnspod
+        - huaweicloud
+      api_token:
+        description: 'API Token'
+        required: true
+        type: string
+
+jobs:
+  issue-certificates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查输入
+        run: |
+          echo "🎯 开始处理证书申请"
+          echo "域名列表："
+          echo "${{ github.event.inputs.domains }}"
+          
+      - name: 安装 acme.sh
+        run: |
+          curl https://get.acme.sh | sh
+          ~/.acme.sh/acme.sh --upgrade --auto-upgrade 0
+          
+      - name: 设置 DNS 环境变量
+        run: |
+          case "${{ github.event.inputs.dns_provider }}" in
+            cloudflare)
+              echo "CF_Token=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
+              echo "DNS_MODULE=dns_cf" >> $GITHUB_ENV
+              ;;
+            aliyun)
+              echo "Ali_Key=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
+              echo "DNS_MODULE=dns_ali" >> $GITHUB_ENV
+              ;;
+            tencent|dnspod)
+              echo "DP_Id=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
+              echo "DNS_MODULE=dns_dp" >> $GITHUB_ENV
+              ;;
+            huaweicloud)
+              echo "HUAWEICLOUD_AccessKey=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
+              echo "DNS_MODULE=dns_huaweicloud" >> $GITHUB_ENV
+              ;;
+          esac
+          echo "✅ DNS 环境变量设置完成"
+          
+      - name: 批量申请证书
+        id: issue-certs
+        run: |
+          # 创建证书目录
+          mkdir -p certificates
+          
+          # 处理域名
+          SUCCESS_COUNT=0
+          FAILED_COUNT=0
+          SUCCESS_DOMAINS=""
+          FAILED_DOMAINS=""
+          
+          echo "${{ github.event.inputs.domains }}" | while read -r DOMAIN; do
+            if [ -n "$DOMAIN" ]; then
+              echo "🔍 处理域名: $DOMAIN"
+              
+              # 清理域名
+              CLEAN_DOMAIN=$(echo "$DOMAIN" | xargs)
+              
+              # 申请证书
+              if ~/.acme.sh/acme.sh --issue \
+                --dns ${{ env.DNS_MODULE }} \
+                -d "$CLEAN_DOMAIN" \
+                --key-file "certificates/$CLEAN_DOMAIN.key" \
+                --fullchain-file "certificates/$CLEAN_DOMAIN.crt" \
+                --log; then
+                
+                echo "✅ $CLEAN_DOMAIN 申请成功"
+                SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
+                SUCCESS_DOMAINS="$SUCCESS_DOMAINS,$CLEAN_DOMAIN"
+              else
+                echo "❌ $CLEAN_DOMAIN 申请失败"
+                FAILED_COUNT=$((FAILED_COUNT + 1))
+                FAILED_DOMAINS="$FAILED_DOMAINS,$CLEAN_DOMAIN"
+              fi
+            fi
+          done
+          
+          # 输出结果
+          echo "success_count=$SUCCESS_COUNT" >> $GITHUB_OUTPUT
+          echo "failed_count=$FAILED_COUNT" >> $GITHUB_OUTPUT
+          echo "success_domains=${SUCCESS_DOMAINS#*,}" >> $GITHUB_OUTPUT
+          echo "failed_domains=${FAILED_DOMAINS#*,}" >> $GITHUB_OUTPUT
+          
+      - name: 创建结果报告
+        run: |
+          echo "# 📋 证书申请结果报告" > results.md
+          echo "" >> results.md
+          echo "## ✅ 成功域名 (${{ steps.issue-certs.outputs.success_count }} 个)" >> results.md
+          echo "${{ steps.issue-certs.outputs.success_domains }}" | tr ',' '\n' | while read DOMAIN; do
+            if [ -n "$DOMAIN" ]; then
+              echo "- **$DOMAIN**" >> results.md
+              echo "  - 证书: [下载]($DOMAIN.crt)" >> results.md
+              echo "  - 私钥: [下载]($DOMAIN.key)" >> results.md
+            fi
+          done
+          
+          echo "" >> results.md
+          echo "## ❌ 失败域名 (${{ steps.issue-certs.outputs.failed_count }} 个)" >> results.md
+          echo "${{ steps.issue-certs.outputs.failed_domains }}" | tr ',' '\n' | while read DOMAIN; do
+            if [ -n "$DOMAIN" ]; then
+              echo "- $DOMAIN" >> results.md
+            fi
+          done
+          
+          echo "" >> results.md
+          echo "---" >> results.md
+          echo "📅 申请时间: $(date)" >> results.md
+          echo "🔧 执行者: ${{ github.actor }}" >> results.md
+          
+      - name: 上传证书文件
+        uses: actions/upload-artifact@v4
+        with:
+          name: ssl-certificates
+          path: |
+            certificates/
+            results.md
+          
+      - name: 清理敏感信息
+        run: |
+          echo "🧹 清理环境变量..."
+          unset CF_Token
+          unset Ali_Key
+          unset DP_Id
+          unset HUAWEICLOUD_AccessKey
