@@ -1,146 +1,273 @@
-name: 申请泛域名证书
+name: Issue Wildcard SSL Certificates
 
 on:
   workflow_dispatch:
     inputs:
       domains:
-        description: '域名列表（每行一个）'
+        description: 'Domain list (one per line)'
         required: true
         type: string
       dns_provider:
-        description: 'DNS 提供商'
+        description: 'DNS Provider'
         required: true
         type: choice
         options:
-        - cloudflare
-        - aliyun
-        - tencent
-        - dnspod
-        - huaweicloud
+          - cloudflare
+          - aliyun
+          - tencent
+          - dnspod
       api_token:
         description: 'API Token'
         required: true
+        type: string
+      email:
+        description: 'Email for certificate expiry notifications'
+        required: false
+        default: ''
         type: string
 
 jobs:
   issue-certificates:
     runs-on: ubuntu-latest
+    
     steps:
-      - name: 检查输入
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Setup environment
         run: |
-          echo "🎯 开始处理证书申请"
-          echo "域名列表："
-          echo "${{ github.event.inputs.domains }}"
-          
-      - name: 安装 acme.sh
+          echo "CERT_DIR=certificates" >> $GITHUB_ENV
+          mkdir -p certificates
+          echo "ACME_HOME=/opt/acme.sh" >> $GITHUB_ENV
+      
+      - name: Install dependencies
         run: |
-          curl https://get.acme.sh | sh
-          ~/.acme.sh/acme.sh --upgrade --auto-upgrade 0
-          
-      - name: 设置 DNS 环境变量
+          sudo apt-get update
+          sudo apt-get install -y curl socat
+      
+      - name: Install acme.sh (the REAL certificate tool)
+        run: |
+          curl https://get.acme.sh | sh -s email=${{ github.event.inputs.email || 'admin@example.com' }}
+          sudo cp ~/.acme.sh/acme.sh /usr/local/bin/acme.sh
+          sudo chmod +x /usr/local/bin/acme.sh
+          acme.sh --version
+      
+      - name: Setup DNS provider credentials
         run: |
           case "${{ github.event.inputs.dns_provider }}" in
             cloudflare)
               echo "CF_Token=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
-              echo "DNS_MODULE=dns_cf" >> $GITHUB_ENV
+              echo "DNS_SERVICE=dns_cf" >> $GITHUB_ENV
+              echo "🌩️ Using Cloudflare DNS"
               ;;
             aliyun)
               echo "Ali_Key=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
-              echo "DNS_MODULE=dns_ali" >> $GITHUB_ENV
+              echo "Ali_Secret=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
+              echo "DNS_SERVICE=dns_ali" >> $GITHUB_ENV
+              echo "☁️ Using Aliyun DNS"
               ;;
-            tencent|dnspod)
+            tencent)
+              echo "TENCENTCLOUD_SECRET_ID=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
+              echo "TENCENTCLOUD_SECRET_KEY=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
+              echo "DNS_SERVICE=dns_dp" >> $GITHUB_ENV
+              echo "🐧 Using Tencent Cloud DNS"
+              ;;
+            dnspod)
               echo "DP_Id=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
-              echo "DNS_MODULE=dns_dp" >> $GITHUB_ENV
-              ;;
-            huaweicloud)
-              echo "HUAWEICLOUD_AccessKey=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
-              echo "DNS_MODULE=dns_huaweicloud" >> $GITHUB_ENV
+              echo "DP_Key=${{ github.event.inputs.api_token }}" >> $GITHUB_ENV
+              echo "DNS_SERVICE=dns_dp" >> $GITHUB_ENV
+              echo "📡 Using DNSPod DNS"
               ;;
           esac
-          echo "✅ DNS 环境变量设置完成"
-          
-      - name: 批量申请证书
-        id: issue-certs
+      
+      - name: Issue certificates
+        id: issue_certs
         run: |
-          # 创建证书目录
-          mkdir -p certificates
-          
-          # 处理域名
-          SUCCESS_COUNT=0
-          FAILED_COUNT=0
           SUCCESS_DOMAINS=""
           FAILED_DOMAINS=""
           
-          echo "${{ github.event.inputs.domains }}" | while read -r DOMAIN; do
-            if [ -n "$DOMAIN" ]; then
-              echo "🔍 处理域名: $DOMAIN"
+          # Split domains by newline
+          echo "${{ github.event.inputs.domains }}" > domains.txt
+          
+          while IFS= read -r domain; do
+            if [ -n "$domain" ] && [ "$domain" != " " ]; then
+              echo "========================================"
+              echo "🎯 Processing domain: $domain"
+              echo "========================================"
               
-              # 清理域名
-              CLEAN_DOMAIN=$(echo "$DOMAIN" | xargs)
+              # Clean domain name for filename
+              clean_domain=$(echo "$domain" | sed 's/\*/wildcard/g' | sed 's/\./_/g')
               
-              # 申请证书
-              if ~/.acme.sh/acme.sh --issue \
-                --dns ${{ env.DNS_MODULE }} \
-                -d "$CLEAN_DOMAIN" \
-                --key-file "certificates/$CLEAN_DOMAIN.key" \
-                --fullchain-file "certificates/$CLEAN_DOMAIN.crt" \
-                --log; then
+              # Issue certificate using acme.sh with DNS challenge
+              if acme.sh --issue \
+                --dns ${{ env.DNS_SERVICE }} \
+                -d "$domain" \
+                --key-file "${{ env.CERT_DIR }}/$clean_domain.key" \
+                --cert-file "${{ env.CERT_DIR }}/$clean_domain.crt" \
+                --fullchain-file "${{ env.CERT_DIR }}/$clean_domain.fullchain.crt" \
+                --ca-file "${{ env.CERT_DIR }}/$clean_domain.ca.crt" \
+                --renew-hook "echo 'Certificate renewed for $domain'" \
+                --force; then
                 
-                echo "✅ $CLEAN_DOMAIN 申请成功"
-                SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
-                SUCCESS_DOMAINS="$SUCCESS_DOMAINS,$CLEAN_DOMAIN"
+                echo "✅ SUCCESS: Certificate issued for $domain"
+                SUCCESS_DOMAINS="$SUCCESS_DOMAINS,$domain"
+                
+                # Generate combined PEM file (for Nginx)
+                cat "${{ env.CERT_DIR }}/$clean_domain.fullchain.crt" \
+                    "${{ env.CERT_DIR }}/$clean_domain.key" > \
+                    "${{ env.CERT_DIR }}/$clean_domain.pem"
+                
+                # Generate PFX/PKCS12 format (for Windows/IIS)
+                openssl pkcs12 -export \
+                  -in "${{ env.CERT_DIR }}/$clean_domain.fullchain.crt" \
+                  -inkey "${{ env.CERT_DIR }}/$clean_domain.key" \
+                  -out "${{ env.CERT_DIR }}/$clean_domain.pfx" \
+                  -password pass:""
+                
+                # Create info file
+                cat > "${{ env.CERT_DIR }}/$clean_domain.info" << EOF
+Domain: $domain
+Status: ISSUED
+Issued: $(date)
+Expires: $(date -d "+90 days" "+%Y-%m-%d")
+Certificate Files:
+  - $clean_domain.key (Private Key)
+  - $clean_domain.crt (Certificate)
+  - $clean_domain.fullchain.crt (Full Chain)
+  - $clean_domain.pem (PEM format)
+  - $clean_domain.pfx (PKCS12 format)
+Download URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+EOF
+                
               else
-                echo "❌ $CLEAN_DOMAIN 申请失败"
-                FAILED_COUNT=$((FAILED_COUNT + 1))
-                FAILED_DOMAINS="$FAILED_DOMAINS,$CLEAN_DOMAIN"
+                echo "❌ FAILED: Could not issue certificate for $domain"
+                FAILED_DOMAINS="$FAILED_DOMAINS,$domain"
+                
+                # Create error info
+                cat > "${{ env.CERT_DIR }}/$clean_domain.error" << EOF
+Domain: $domain
+Status: FAILED
+Error: DNS verification failed or API credentials invalid
+Time: $(date)
+EOF
               fi
             fi
-          done
+          done < domains.txt
           
-          # 输出结果
-          echo "success_count=$SUCCESS_COUNT" >> $GITHUB_OUTPUT
-          echo "failed_count=$FAILED_COUNT" >> $GITHUB_OUTPUT
-          echo "success_domains=${SUCCESS_DOMAINS#*,}" >> $GITHUB_OUTPUT
-          echo "failed_domains=${FAILED_DOMAINS#*,}" >> $GITHUB_OUTPUT
+          # Set outputs
+          echo "success_domains=${SUCCESS_DOMAINS:1}" >> $GITHUB_OUTPUT
+          echo "failed_domains=${FAILED_DOMAINS:1}" >> $GITHUB_OUTPUT
           
-      - name: 创建结果报告
+          echo "========================================"
+          echo "📊 SUMMARY"
+          echo "========================================"
+          echo "Successful domains: ${SUCCESS_DOMAINS:1}"
+          echo "Failed domains: ${FAILED_DOMAINS:1}"
+      
+      - name: Create download page
         run: |
-          echo "# 📋 证书申请结果报告" > results.md
-          echo "" >> results.md
-          echo "## ✅ 成功域名 (${{ steps.issue-certs.outputs.success_count }} 个)" >> results.md
-          echo "${{ steps.issue-certs.outputs.success_domains }}" | tr ',' '\n' | while read DOMAIN; do
-            if [ -n "$DOMAIN" ]; then
-              echo "- **$DOMAIN**" >> results.md
-              echo "  - 证书: [下载]($DOMAIN.crt)" >> results.md
-              echo "  - 私钥: [下载]($DOMAIN.key)" >> results.md
-            fi
-          done
-          
-          echo "" >> results.md
-          echo "## ❌ 失败域名 (${{ steps.issue-certs.outputs.failed_count }} 个)" >> results.md
-          echo "${{ steps.issue-certs.outputs.failed_domains }}" | tr ',' '\n' | while read DOMAIN; do
-            if [ -n "$DOMAIN" ]; then
-              echo "- $DOMAIN" >> results.md
-            fi
-          done
-          
-          echo "" >> results.md
-          echo "---" >> results.md
-          echo "📅 申请时间: $(date)" >> results.md
-          echo "🔧 执行者: ${{ github.actor }}" >> results.md
-          
-      - name: 上传证书文件
+          cat > "${{ env.CERT_DIR }}/index.html" << EOF
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SSL Certificates Download</title>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .cert { border: 1px solid #ddd; padding: 20px; margin: 10px 0; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .failed { background-color: #f8d7da; border-color: #f5c6cb; }
+        .btn { display: inline-block; padding: 8px 16px; margin: 5px; background: #007bff; color: white; text-decoration: none; border-radius: 4px; }
+        .btn:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>📜 SSL Certificates Download</h1>
+    <p>Generated on: $(date)</p>
+    
+    <h2>✅ Successful Certificates</h2>
+    $(
+      if [ -n "${{ steps.issue_certs.outputs.success_domains }}" ]; then
+        echo "${{ steps.issue_certs.outputs.success_domains }}" | tr ',' '\n' | while read domain; do
+          if [ -n "$domain" ]; then
+            clean_domain=\$(echo "$domain" | sed 's/\*/wildcard/g' | sed 's/\./_/g')
+            echo "<div class='cert success'>"
+            echo "  <h3>$domain</h3>"
+            echo "  <p>Status: ✅ Issued successfully</p>"
+            echo "  <a class='btn' href='$clean_domain.key'>Download Private Key</a>"
+            echo "  <a class='btn' href='$clean_domain.crt'>Download Certificate</a>"
+            echo "  <a class='btn' href='$clean_domain.fullchain.crt'>Download Full Chain</a>"
+            echo "  <a class='btn' href='$clean_domain.pem'>Download PEM</a>"
+            echo "  <a class='btn' href='$clean_domain.pfx'>Download PFX</a>"
+            echo "</div>"
+          fi
+        done
+      else
+        echo "<p>No successful certificates</p>"
+      fi
+    )
+    
+    <h2>❌ Failed Domains</h2>
+    $(
+      if [ -n "${{ steps.issue_certs.outputs.failed_domains }}" ]; then
+        echo "${{ steps.issue_certs.outputs.failed_domains }}" | tr ',' '\n' | while read domain; do
+          if [ -n "$domain" ]; then
+            echo "<div class='cert failed'>"
+            echo "  <h3>$domain</h3>"
+            echo "  <p>Status: ❌ Failed to issue</p>"
+            echo "  <p>Check DNS configuration and API credentials</p>"
+            echo "</div>"
+          fi
+        done
+      else
+        echo "<p>No failed domains</p>"
+      fi
+    )
+    
+    <hr>
+    <p><small>This page will be deleted after 7 days. Download your certificates now.</small></p>
+</body>
+</html>
+EOF
+      
+      - name: Upload certificates as artifact
         uses: actions/upload-artifact@v4
         with:
           name: ssl-certificates
           path: |
             certificates/
-            results.md
-          
-      - name: 清理敏感信息
+          retention-days: 7
+      
+      - name: Create summary comment
+        if: always()
         run: |
-          echo "🧹 清理环境变量..."
-          unset CF_Token
-          unset Ali_Key
-          unset DP_Id
-          unset HUAWEICLOUD_AccessKey
+          echo "## 📋 Certificate Issuance Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### ✅ Successfully Issued (${{ steps.issue_certs.outputs.success_domains != '' && steps.issue_certs.outputs.success_domains | split(',') | size || 0 }})" >> $GITHUB_STEP_SUMMARY
+          if [ -n "${{ steps.issue_certs.outputs.success_domains }}" ]; then
+            echo "${{ steps.issue_certs.outputs.success_domains }}" | tr ',' '\n' | while read domain; do
+              if [ -n "$domain" ]; then
+                echo "- $domain" >> $GITHUB_STEP_SUMMARY
+              fi
+            done
+          else
+            echo "None" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### ❌ Failed (${{ steps.issue_certs.outputs.failed_domains != '' && steps.issue_certs.outputs.failed_domains | split(',') | size || 0 }})" >> $GITHUB_STEP_SUMMARY
+          if [ -n "${{ steps.issue_certs.outputs.failed_domains }}" ]; then
+            echo "${{ steps.issue_certs.outputs.failed_domains }}" | tr ',' '\n' | while read domain; do
+              if [ -n "$domain" ]; then
+                echo "- $domain" >> $GITHUB_STEP_SUMMARY
+              fi
+            done
+          else
+            echo "None" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📥 Download Certificates" >> $GITHUB_STEP_SUMMARY
+          echo "1. Go to the **Artifacts** section above" >> $GITHUB_STEP_SUMMARY
+          echo "2. Download the `ssl-certificates` archive" >> $GITHUB_STEP_SUMMARY
+          echo "3. Extract and use the certificate files" >> $GITHUB_STEP_SUMMARY
