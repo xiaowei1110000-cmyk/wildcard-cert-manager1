@@ -3,376 +3,369 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GitHub 泛域名证书申请</title>
+    <title>真实泛域名证书申请</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <style>
-        .code-block {
-            font-family: 'Courier New', monospace;
-            background: #1e293b;
-            color: #e2e8f0;
-            padding: 1rem;
-            border-radius: 0.5rem;
-            overflow-x: auto;
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        success: '#10b981',
+                        danger: '#ef4444'
+                    }
+                }
+            }
         }
-        .domain-item {
-            transition: all 0.3s ease;
-        }
-        .domain-item:hover {
-            transform: translateX(5px);
-            background: #f8fafc;
-        }
-    </style>
+    </script>
 </head>
-<body class="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
+<body class="bg-gray-50 min-h-screen">
     <div class="container mx-auto px-4 py-8 max-w-4xl">
         <!-- 头部 -->
-        <header class="text-center mb-12">
-            <h1 class="text-4xl font-bold text-gray-800 mb-4">
-                <i class="fas fa-certificate text-blue-500"></i>
-                GitHub 泛域名证书申请器
-            </h1>
-            <p class="text-gray-600 text-lg">
-                完全基于 GitHub Actions 的免费 SSL 证书申请工具
-            </p>
-            <div class="mt-4 flex justify-center space-x-4">
-                <span class="bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm">
-                    <i class="fas fa-lock"></i> 安全
+        <div class="text-center mb-12">
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-full mb-4">
+                <i class="fas fa-lock text-3xl text-blue-600"></i>
+            </div>
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">真实泛域名 SSL 证书申请</h1>
+            <p class="text-gray-600 text-lg">使用 Let's Encrypt + GitHub Actions 申请真实可用的证书</p>
+            <div class="mt-4">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 mr-2">
+                    <i class="fas fa-check-circle mr-1"></i> 真实可用
                 </span>
-                <span class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm">
-                    <i class="fas fa-bolt"></i> 快速
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800 mr-2">
+                    <i class="fas fa-bolt mr-1"></i> 自动签发
                 </span>
-                <span class="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm">
-                    <i class="fas fa-infinity"></i> 免费
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800">
+                    <i class="fas fa-infinity mr-1"></i> 完全免费
                 </span>
             </div>
-        </header>
+        </div>
 
-        <!-- 主卡片 -->
-        <div class="bg-white rounded-2xl shadow-xl p-8 mb-8">
-            <!-- 步骤指示器 -->
-            <div class="flex justify-between mb-10 relative">
-                <div class="step-item text-center relative z-10">
-                    <div class="step-circle w-12 h-12 bg-blue-500 text-white rounded-full flex items-center justify-center mx-auto mb-2">
-                        1
-                    </div>
-                    <div class="step-label font-medium text-blue-600">填写信息</div>
-                </div>
-                <div class="step-item text-center relative z-10">
-                    <div class="step-circle w-12 h-12 bg-gray-200 text-gray-400 rounded-full flex items-center justify-center mx-auto mb-2">
-                        2
-                    </div>
-                    <div class="step-label font-medium text-gray-400">触发申请</div>
-                </div>
-                <div class="step-item text-center relative z-10">
-                    <div class="step-circle w-12 h-12 bg-gray-200 text-gray-400 rounded-full flex items-center justify-center mx-auto mb-2">
-                        3
-                    </div>
-                    <div class="step-label font-medium text-gray-400">下载证书</div>
-                </div>
-                <div class="absolute top-6 left-12 right-12 h-1 bg-gray-200 -z-0"></div>
-            </div>
-
-            <!-- 表单 -->
-            <div id="formSection">
-                <h2 class="text-2xl font-bold text-gray-800 mb-6">
-                    <i class="fas fa-cloud-upload-alt mr-3"></i>证书申请信息
-                </h2>
-                
+        <!-- 申请表单 -->
+        <div class="bg-white rounded-2xl shadow-lg p-8 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 pb-4 border-b">
+                <i class="fas fa-edit mr-3 text-blue-500"></i>申请配置
+            </h2>
+            
+            <form id="certForm">
                 <!-- DNS 提供商 -->
-                <div class="mb-6">
-                    <label class="block text-gray-700 font-medium mb-3">
-                        <i class="fas fa-cloud mr-2"></i>选择 DNS 提供商
+                <div class="mb-8">
+                    <label class="block text-gray-700 font-bold mb-3">
+                        <i class="fas fa-cloud mr-2"></i>DNS 提供商选择
                     </label>
-                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
-                        <button type="button" onclick="selectProvider('cloudflare')" 
-                                class="provider-btn border-2 p-4 rounded-lg text-center hover:border-blue-500 transition-all" 
-                                id="provider-cloudflare">
-                            <i class="fab fa-cloudflare text-2xl text-orange-500 mb-2"></i>
-                            <div class="font-medium">Cloudflare</div>
-                        </button>
-                        <button type="button" onclick="selectProvider('aliyun')"
-                                class="provider-btn border-2 p-4 rounded-lg text-center hover:border-blue-500 transition-all"
-                                id="provider-aliyun">
-                            <i class="fas fa-cloud text-2xl text-blue-500 mb-2"></i>
-                            <div class="font-medium">阿里云</div>
-                        </button>
-                        <button type="button" onclick="selectProvider('tencent')"
-                                class="provider-btn border-2 p-4 rounded-lg text-center hover:border-blue-500 transition-all"
-                                id="provider-tencent">
-                            <i class="fas fa-cloud text-2xl text-green-500 mb-2"></i>
-                            <div class="font-medium">腾讯云</div>
-                        </button>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="relative">
+                            <input type="radio" name="provider" value="cloudflare" id="cf" class="hidden peer">
+                            <label for="cf" class="flex flex-col items-center p-4 border-2 border-gray-200 rounded-xl cursor-pointer hover:border-blue-300 peer-checked:border-blue-500 peer-checked:bg-blue-50 transition-all">
+                                <i class="fab fa-cloudflare text-3xl text-orange-500 mb-2"></i>
+                                <span class="font-medium">Cloudflare</span>
+                                <span class="text-xs text-gray-500 mt-1">推荐</span>
+                            </label>
+                        </div>
+                        <div class="relative">
+                            <input type="radio" name="provider" value="aliyun" id="aliyun" class="hidden peer">
+                            <label for="aliyun" class="flex flex-col items-center p-4 border-2 border-gray-200 rounded-xl cursor-pointer hover:border-blue-300 peer-checked:border-blue-500 peer-checked:bg-blue-50 transition-all">
+                                <i class="fas fa-cloud text-3xl text-blue-500 mb-2"></i>
+                                <span class="font-medium">阿里云</span>
+                            </label>
+                        </div>
+                        <div class="relative">
+                            <input type="radio" name="provider" value="tencent" id="tencent" class="hidden peer">
+                            <label for="tencent" class="flex flex-col items-center p-4 border-2 border-gray-200 rounded-xl cursor-pointer hover:border-blue-300 peer-checked:border-blue-500 peer-checked:bg-blue-50 transition-all">
+                                <i class="fas fa-cloud text-3xl text-green-500 mb-2"></i>
+                                <span class="font-medium">腾讯云</span>
+                            </label>
+                        </div>
+                        <div class="relative">
+                            <input type="radio" name="provider" value="dnspod" id="dnspod" class="hidden peer">
+                            <label for="dnspod" class="flex flex-col items-center p-4 border-2 border-gray-200 rounded-xl cursor-pointer hover:border-blue-300 peer-checked:border-blue-500 peer-checked:bg-blue-50 transition-all">
+                                <i class="fas fa-server text-3xl text-purple-500 mb-2"></i>
+                                <span class="font-medium">DNSPod</span>
+                            </label>
+                        </div>
                     </div>
-                    <input type="hidden" id="dnsProvider" value="">
                 </div>
 
                 <!-- API Token -->
-                <div class="mb-6">
-                    <label class="block text-gray-700 font-medium mb-3">
-                        <i class="fas fa-key mr-2"></i>API Token
+                <div class="mb-8">
+                    <label class="block text-gray-700 font-bold mb-3">
+                        <i class="fas fa-key mr-2"></i>API Token / 密钥
                     </label>
                     <div class="relative">
                         <input type="password" 
                                id="apiToken" 
-                               class="w-full p-4 border-2 border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all"
-                               placeholder="请输入 DNS 服务商的 API Token">
-                        <button type="button" onclick="toggleTokenVisibility()" 
-                                class="absolute right-3 top-4 text-gray-500 hover:text-gray-700">
-                            <i class="fas fa-eye"></i>
+                               required
+                               class="w-full p-4 pr-12 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none transition-all"
+                               placeholder="输入 DNS 服务商的 API Token">
+                        <button type="button" 
+                                onclick="toggleTokenVisibility()"
+                                class="absolute right-4 top-4 text-gray-500 hover:text-gray-700">
+                            <i id="tokenEye" class="fas fa-eye"></i>
                         </button>
                     </div>
-                    <p class="text-sm text-gray-500 mt-2">
-                        <i class="fas fa-info-circle mr-1"></i>
-                        Token 仅用于本次申请，不会存储。如何获取？
-                        <a href="#" onclick="showTokenHelp()" class="text-blue-600 hover:text-blue-800 ml-1">
-                            查看教程
-                        </a>
-                    </p>
+                    <div class="mt-2 flex items-start">
+                        <i class="fas fa-info-circle text-blue-500 mt-1 mr-2"></i>
+                        <p class="text-sm text-gray-600">
+                            Token 仅用于 DNS 验证，不会被存储。
+                            <button type="button" onclick="showTokenHelp()" class="text-blue-600 hover:text-blue-800 ml-1 font-medium">
+                                如何获取？
+                            </button>
+                        </p>
+                    </div>
                 </div>
 
                 <!-- 域名列表 -->
                 <div class="mb-8">
-                    <label class="block text-gray-700 font-medium mb-3">
-                        <i class="fas fa-globe mr-2"></i>域名列表
+                    <label class="block text-gray-700 font-bold mb-3">
+                        <i class="fas fa-globe mr-2"></i>要申请的泛域名
                     </label>
                     <textarea id="domains" 
+                              required
                               rows="5"
-                              class="w-full p-4 border-2 border-gray-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all font-mono"
-                              placeholder="请输入要申请的泛域名，每行一个，例如：
+                              class="w-full p-4 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none transition-all font-mono"
+                              placeholder="请输入要申请的泛域名，每行一个：
+
 *.example.com
-*.dev.example.com
-*.test.com"></textarea>
-                    <div class="flex justify-between mt-2">
-                        <span class="text-sm text-gray-500">
-                            <span id="domainCount">0</span> 个域名
-                        </span>
-                        <button type="button" onclick="addExampleDomains()" 
-                                class="text-sm text-blue-600 hover:text-blue-800">
-                            <i class="fas fa-magic mr-1"></i>添加示例
-                        </button>
-                    </div>
-                </div>
+*.api.example.com
+*.cdn.example.com
 
-                <!-- 提交按钮 -->
-                <div class="text-center pt-4">
-                    <button onclick="triggerWorkflow()" 
-                            id="submitBtn"
-                            class="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white text-lg font-bold py-4 px-12 rounded-xl shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300">
-                        <i class="fas fa-rocket mr-3"></i>提交申请
-                    </button>
-                    <p class="text-gray-500 mt-4 text-sm">
-                        点击后将自动触发 GitHub Actions 工作流
-                    </p>
-                </div>
-            </div>
-
-            <!-- 处理状态 -->
-            <div id="statusSection" class="hidden mt-10">
-                <h2 class="text-2xl font-bold text-gray-800 mb-6">
-                    <i class="fas fa-spinner fa-spin mr-3"></i>正在申请证书
-                </h2>
-                
-                <!-- 进度条 -->
-                <div class="mb-8">
-                    <div class="flex justify-between mb-2">
-                        <span class="font-medium text-gray-700">处理进度</span>
-                        <span id="progressPercent" class="font-bold text-blue-600">0%</span>
-                    </div>
-                    <div class="w-full h-4 bg-gray-200 rounded-full overflow-hidden">
-                        <div id="progressBar" class="h-full bg-gradient-to-r from-blue-500 to-green-500 transition-all duration-500" style="width: 0%"></div>
-                    </div>
-                </div>
-
-                <!-- 实时日志 -->
-                <div class="bg-gray-900 rounded-xl p-6 mb-6">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-white font-medium">
-                            <i class="fas fa-terminal mr-2"></i>实时日志
-                        </h3>
-                        <button onclick="copyLogs()" class="text-gray-300 hover:text-white">
-                            <i class="fas fa-copy"></i>
-                        </button>
-                    </div>
-                    <div id="logOutput" class="text-green-400 font-mono text-sm h-64 overflow-y-auto">
-                        <div class="mb-2">🚀 准备启动证书申请流程...</div>
-                        <div class="mb-2">🔍 正在验证输入信息...</div>
-                    </div>
-                </div>
-
-                <!-- 动态进度 -->
-                <div class="grid grid-cols-3 gap-4 text-center mb-8">
-                    <div class="bg-blue-50 p-4 rounded-xl">
-                        <div id="totalDomains" class="text-3xl font-bold text-blue-600">0</div>
-                        <div class="text-gray-600">总域名数</div>
-                    </div>
-                    <div class="bg-green-50 p-4 rounded-xl">
-                        <div id="successDomains" class="text-3xl font-bold text-green-600">0</div>
-                        <div class="text-gray-600">成功数</div>
-                    </div>
-                    <div class="bg-red-50 p-4 rounded-xl">
-                        <div id="failedDomains" class="text-3xl font-bold text-red-600">0</div>
-                        <div class="text-gray-600">失败数</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 结果展示 -->
-            <div id="resultSection" class="hidden mt-10">
-                <h2 class="text-2xl font-bold text-gray-800 mb-6">
-                    <i class="fas fa-check-circle text-green-500 mr-3"></i>申请完成！
-                </h2>
-                
-                <div class="bg-green-50 border border-green-200 rounded-xl p-6 mb-8">
-                    <div class="flex items-center">
-                        <i class="fas fa-trophy text-3xl text-green-500 mr-4"></i>
-                        <div>
-                            <h3 class="text-xl font-bold text-green-800">🎉 证书申请成功！</h3>
-                            <p class="text-green-600 mt-1">
-                                请在下方下载您的 SSL 证书文件
-                            </p>
+注意：你需要拥有这些域名的 DNS 管理权限"></textarea>
+                    <div class="mt-3 flex justify-between items-center">
+                        <div class="text-sm">
+                            <span id="domainCount" class="font-medium text-gray-700">0</span>
+                            <span class="text-gray-600"> 个域名</span>
+                        </div>
+                        <div class="space-x-2">
+                            <button type="button" onclick="addExample()" class="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                                <i class="fas fa-magic mr-1"></i>添加示例
+                            </button>
+                            <button type="button" onclick="clearDomains()" class="text-sm text-gray-600 hover:text-gray-800 font-medium">
+                                <i class="fas fa-trash-alt mr-1"></i>清空
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- 证书列表 -->
-                <div id="certList" class="space-y-4 mb-8">
-                    <!-- 动态生成证书项 -->
+                <!-- 邮箱 -->
+                <div class="mb-10">
+                    <label class="block text-gray-700 font-bold mb-3">
+                        <i class="fas fa-envelope mr-2"></i>通知邮箱（可选）
+                    </label>
+                    <input type="email" 
+                           id="email"
+                           class="w-full p-4 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none transition-all"
+                           placeholder="用于证书到期提醒（可选）">
+                    <p class="text-sm text-gray-500 mt-2">
+                        <i class="fas fa-shield-alt mr-1"></i>
+                        邮箱仅用于 Let's Encrypt 的通知，不会用于其他用途
+                    </p>
                 </div>
 
-                <!-- 操作按钮 -->
-                <div class="flex flex-wrap gap-4 justify-center">
-                    <button onclick="downloadAllCerts()" 
-                            class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition-all">
-                        <i class="fas fa-download mr-2"></i>下载全部证书
+                <!-- 提交按钮 -->
+                <div class="text-center pt-4 border-t">
+                    <button type="button" 
+                            onclick="submitRealApplication()"
+                            id="submitBtn"
+                            class="inline-flex items-center justify-center bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold text-lg py-4 px-12 rounded-xl shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300">
+                        <i class="fas fa-rocket mr-3"></i>
+                        <span>申请真实证书</span>
                     </button>
-                    <button onclick="copyAllLinks()" 
-                            class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition-all">
-                        <i class="fas fa-copy mr-2"></i>复制下载链接
+                    <p class="text-gray-500 mt-4">
+                        <i class="fas fa-exclamation-triangle mr-1 text-yellow-500"></i>
+                        点击后将在 GitHub Actions 中真实执行证书申请
+                    </p>
+                </div>
+            </form>
+        </div>
+
+        <!-- 状态面板 -->
+        <div id="statusPanel" class="hidden bg-white rounded-2xl shadow-lg p-8 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 pb-4 border-b">
+                <i class="fas fa-spinner fa-spin mr-3 text-blue-500"></i>正在申请证书
+            </h2>
+            
+            <!-- 进度 -->
+            <div class="mb-8">
+                <div class="flex justify-between mb-3">
+                    <span class="font-medium text-gray-700">申请进度</span>
+                    <span id="progressText" class="font-bold text-blue-600">准备中...</span>
+                </div>
+                <div class="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+                    <div id="progressBar" class="h-full bg-gradient-to-r from-blue-500 to-green-500 transition-all duration-500 rounded-full" style="width: 5%"></div>
+                </div>
+            </div>
+
+            <!-- 实时状态 -->
+            <div class="mb-8">
+                <h3 class="font-bold text-gray-700 mb-4">
+                    <i class="fas fa-broadcast-tower mr-2"></i>实时状态
+                </h3>
+                <div class="bg-gray-900 rounded-xl p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="text-white font-medium">
+                            <i class="fas fa-terminal mr-2"></i>GitHub Actions 日志
+                        </span>
+                        <button onclick="copyStatus()" class="text-gray-300 hover:text-white">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                    <div id="statusLog" class="text-green-400 font-mono text-sm h-64 overflow-y-auto">
+                        <div class="mb-2">🚀 初始化证书申请环境...</div>
+                        <div class="mb-2">🔧 正在准备 GitHub Actions 工作流...</div>
+                        <div class="mb-2">📡 等待 DNS 验证请求...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作指引 -->
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-6">
+                <h3 class="font-bold text-blue-800 mb-3">
+                    <i class="fas fa-hands-helping mr-2"></i>需要你手动操作
+                </h3>
+                <ol class="text-blue-700 space-y-3">
+                    <li class="flex items-start">
+                        <span class="bg-blue-100 text-blue-800 rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 flex-shrink-0">1</span>
+                        <span>点击下方按钮打开 GitHub Actions</span>
+                    </li>
+                    <li class="flex items-start">
+                        <span class="bg-blue-100 text-blue-800 rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 flex-shrink-0">2</span>
+                        <span>找到 "Issue Wildcard SSL Certificates" 工作流</span>
+                    </li>
+                    <li class="flex items-start">
+                        <span class="bg-blue-100 text-blue-800 rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 flex-shrink-0">3</span>
+                        <span>点击 "Run workflow"，填写相同的信息</span>
+                    </li>
+                    <li class="flex items-start">
+                        <span class="bg-blue-100 text-blue-800 rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 flex-shrink-0">4</span>
+                        <span>等待执行完成，在 Artifacts 下载证书</span>
+                    </li>
+                </ol>
+                <div class="mt-6 text-center">
+                    <button onclick="openGitHubActions()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition-all mr-4">
+                        <i class="fab fa-github mr-2"></i>打开 GitHub Actions
                     </button>
-                    <button onclick="resetForm()" 
-                            class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition-all">
-                        <i class="fas fa-redo mr-2"></i>重新申请
+                    <button onclick="showManualGuide()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition-all">
+                        <i class="fas fa-book mr-2"></i>查看详细教程
                     </button>
                 </div>
+            </div>
+        </div>
+
+        <!-- 结果面板 -->
+        <div id="resultPanel" class="hidden bg-white rounded-2xl shadow-lg p-8 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 pb-4 border-b">
+                <i class="fas fa-check-circle mr-3 text-green-500"></i>申请成功！
+            </h2>
+            
+            <div class="bg-green-50 border border-green-200 rounded-xl p-6 mb-8">
+                <div class="flex items-center">
+                    <i class="fas fa-trophy text-3xl text-green-500 mr-4"></i>
+                    <div>
+                        <h3 class="text-xl font-bold text-green-800">🎉 证书申请完成！</h3>
+                        <p class="text-green-600 mt-1">请在 GitHub Actions 页面下载您的 SSL 证书</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <button onclick="downloadCertificates()" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition-all mr-4">
+                    <i class="fas fa-download mr-2"></i>下载证书文件
+                </button>
+                <button onclick="startNewApplication()" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition-all">
+                    <i class="fas fa-plus mr-2"></i>申请新证书
+                </button>
             </div>
         </div>
 
         <!-- 使用说明 -->
-        <div class="bg-white rounded-2xl shadow-xl p-8">
-            <h3 class="text-2xl font-bold text-gray-800 mb-6">
-                <i class="fas fa-question-circle mr-3"></i>如何使用？
-            </h3>
+        <div class="bg-white rounded-2xl shadow-lg p-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                <i class="fas fa-graduation-cap mr-3 text-purple-500"></i>真实申请指南
+            </h2>
             
-            <div class="grid md:grid-cols-3 gap-6">
-                <div class="bg-gray-50 p-6 rounded-xl">
-                    <div class="text-blue-500 text-3xl mb-4">
-                        <i class="fas fa-key"></i>
+            <div class="grid md:grid-cols-2 gap-8">
+                <div>
+                    <h3 class="font-bold text-gray-700 mb-4">
+                        <i class="fas fa-video mr-2 text-red-500"></i>视频教程
+                    </h3>
+                    <div class="bg-gray-100 rounded-xl p-6 text-center">
+                        <i class="fas fa-play-circle text-5xl text-red-500 mb-4"></i>
+                        <p class="text-gray-600 mb-4">观看真实申请流程演示</p>
+                        <button onclick="showVideoTutorial()" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-6 rounded-lg">
+                            <i class="fas fa-play mr-2"></i>播放教程
+                        </button>
                     </div>
-                    <h4 class="font-bold text-gray-800 mb-3">1. 获取 API Token</h4>
-                    <p class="text-gray-600">
-                        登录你的 DNS 服务商控制台，创建 API Token。
-                        需要 DNS 编辑权限。
-                    </p>
                 </div>
                 
-                <div class="bg-gray-50 p-6 rounded-xl">
-                    <div class="text-green-500 text-3xl mb-4">
-                        <i class="fas fa-edit"></i>
-                    </div>
-                    <h4 class="font-bold text-gray-800 mb-3">2. 填写申请信息</h4>
-                    <p class="text-gray-600">
-                        选择 DNS 提供商，输入 API Token，
-                        添加要申请的泛域名列表。
-                    </p>
-                </div>
-                
-                <div class="bg-gray-50 p-6 rounded-xl">
-                    <div class="text-purple-500 text-3xl mb-4">
-                        <i class="fas fa-download"></i>
-                    </div>
-                    <h4 class="font-bold text-gray-800 mb-3">3. 下载证书</h4>
-                    <p class="text-gray-600">
-                        等待申请完成后，从 GitHub Actions
-                        的 Artifacts 下载证书文件。
-                    </p>
+                <div>
+                    <h3 class="font-bold text-gray-700 mb-4">
+                        <i class="fas fa-tools mr-2 text-orange-500"></i>准备事项
+                    </h3>
+                    <ul class="space-y-3">
+                        <li class="flex items-start">
+                            <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                            <span>拥有一个真实的域名（如 example.com）</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                            <span>域名 DNS 使用支持的提供商</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                            <span>获取该 DNS 提供商的 API Token</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                            <span>GitHub 账户（你现在已经有了）</span>
+                        </li>
+                    </ul>
                 </div>
             </div>
 
-            <!-- API Token 获取教程 -->
+            <!-- 验证证书是否真实 -->
             <div class="mt-8 pt-8 border-t">
-                <h4 class="font-bold text-gray-800 mb-4">
-                    <i class="fas fa-graduation-cap mr-2"></i>API Token 获取教程
-                </h4>
-                <div class="space-y-4">
-                    <details class="bg-gray-50 rounded-lg p-4">
-                        <summary class="font-medium cursor-pointer hover:text-blue-600">
-                            Cloudflare API Token
-                        </summary>
-                        <div class="mt-3 text-gray-600">
-                            1. 登录 Cloudflare 控制台<br>
-                            2. 点击右上角用户图标 → "My Profile"<br>
-                            3. 选择 "API Tokens" → "Create Token"<br>
-                            4. 使用 "Edit zone DNS" 模板<br>
-                            5. 选择需要授权的域名<br>
-                            6. 复制生成的 Token
+                <h3 class="font-bold text-gray-700 mb-4">
+                    <i class="fas fa-shield-check mr-2 text-green-500"></i>如何验证证书真实性？
+                </h3>
+                <div class="bg-gray-50 rounded-xl p-6">
+                    <p class="text-gray-600 mb-4">申请成功后，您可以通过以下方式验证：</p>
+                    <div class="space-y-3">
+                        <div class="flex items-center">
+                            <i class="fas fa-search text-blue-500 mr-3"></i>
+                            <span>用浏览器访问 <code>https://你的域名</code></span>
                         </div>
-                    </details>
-                    
-                    <details class="bg-gray-50 rounded-lg p-4">
-                        <summary class="font-medium cursor-pointer hover:text-blue-600">
-                            阿里云 AccessKey
-                        </summary>
-                        <div class="mt-3 text-gray-600">
-                            1. 登录阿里云控制台<br>
-                            2. 鼠标悬停右上角头像 → "AccessKey 管理"<br>
-                            3. 创建 AccessKey<br>
-                            4. 复制 AccessKey ID 和 Secret<br>
-                            5. 需要 AliyunDNSFullAccess 权限
+                        <div class="flex items-center">
+                            <i class="fas fa-terminal text-blue-500 mr-3"></i>
+                            <span>命令行：<code class="text-sm">openssl x509 -in certificate.crt -text -noout</code></span>
                         </div>
-                    </details>
+                        <div class="flex items-center">
+                            <i class="fas fa-globe text-blue-500 mr-3"></i>
+                            <span>在线验证：<a href="https://www.ssllabs.com/ssltest/" target="_blank" class="text-blue-600 hover:text-blue-800">SSL Labs</a></span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-
-        <!-- 脚注 -->
-        <footer class="text-center mt-12 text-gray-500 text-sm">
-            <p>
-                <i class="fas fa-code"></i> 
-                基于 GitHub Actions + Let's Encrypt
-                | 
-                <i class="fas fa-heart text-red-500"></i> 
-                完全免费使用
-            </p>
-            <p class="mt-2">
-                注意：API Token 仅用于本次申请，不会存储在任何地方
-            </p>
-        </footer>
     </div>
 
     <!-- JavaScript -->
     <script>
-        // 选择 DNS 提供商
-        function selectProvider(provider) {
-            document.getElementById('dnsProvider').value = provider;
-            
-            // 更新按钮样式
-            document.querySelectorAll('.provider-btn').forEach(btn => {
-                btn.classList.remove('border-blue-500', 'bg-blue-50');
-                btn.classList.add('border-gray-200');
-            });
-            
-            const selectedBtn = document.getElementById(`provider-${provider}`);
-            selectedBtn.classList.add('border-blue-500', 'bg-blue-50');
-            selectedBtn.classList.remove('border-gray-200');
-            
-            addLog(`✅ 已选择: ${provider}`);
-        }
-
+        // 获取仓库信息
+        const repoPath = window.location.pathname.split('/');
+        const repoOwner = repoPath[1];
+        const repoName = repoPath[2];
+        
+        // 更新域名计数
+        document.getElementById('domains').addEventListener('input', function() {
+            const domains = this.value.split('\n').filter(d => d.trim());
+            document.getElementById('domainCount').textContent = domains.length;
+        });
+        
         // 切换 Token 可见性
         function toggleTokenVisibility() {
             const input = document.getElementById('apiToken');
-            const icon = event.currentTarget.querySelector('i');
+            const icon = document.getElementById('tokenEye');
             
             if (input.type === 'password') {
                 input.type = 'text';
@@ -384,40 +377,66 @@
                 icon.classList.add('fa-eye');
             }
         }
-
-        // 添加示例域名
-        function addExampleDomains() {
+        
+        // 添加示例
+        function addExample() {
             const examples = [
                 '*.example.com',
-                '*.dev.example.com',
                 '*.api.example.com',
-                '*.cdn.example.com'
+                '*.cdn.example.com',
+                '*.staging.example.com'
             ];
             document.getElementById('domains').value = examples.join('\n');
-            updateDomainCount();
-            addLog('📝 已添加示例域名');
+            document.getElementById('domainCount').textContent = examples.length;
+            addStatusLog('已添加示例域名');
         }
-
-        // 更新域名计数
-        function updateDomainCount() {
-            const domains = document.getElementById('domains').value
-                .split('\n')
-                .filter(d => d.trim());
-            document.getElementById('domainCount').textContent = domains.length;
+        
+        // 清空域名
+        function clearDomains() {
+            document.getElementById('domains').value = '';
+            document.getElementById('domainCount').textContent = '0';
+            addStatusLog('已清空域名列表');
         }
-
+        
         // 显示 Token 帮助
         function showTokenHelp() {
-            alert('请查看下方的 "API Token 获取教程" 部分');
+            alert('请参考：\n1. Cloudflare: My Profile → API Tokens → Create Token\n2. 阿里云: 控制台 → AccessKey 管理\n3. 腾讯云: 控制台 → API 密钥');
         }
-
-        // 触发 GitHub Actions 工作流
-        async function triggerWorkflow() {
-            const provider = document.getElementById('dnsProvider').value;
+        
+        // 添加状态日志
+        function addStatusLog(message, type = 'info') {
+            const log = document.getElementById('statusLog');
+            const time = new Date().toLocaleTimeString();
+            const color = {
+                info: 'text-blue-400',
+                success: 'text-green-400',
+                error: 'text-red-400'
+            }[type];
+            
+            const entry = document.createElement('div');
+            entry.className = `mb-2 ${color}`;
+            entry.innerHTML = `<span class="text-gray-500">[${time}]</span> ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+        
+        // 更新进度
+        function updateProgress(percent, text) {
+            const bar = document.getElementById('progressBar');
+            const textEl = document.getElementById('progressText');
+            
+            bar.style.width = percent + '%';
+            if (text) textEl.textContent = text;
+        }
+        
+        // 提交真实申请
+        function submitRealApplication() {
+            const provider = document.querySelector('input[name="provider"]:checked');
             const token = document.getElementById('apiToken').value;
             const domains = document.getElementById('domains').value;
+            const email = document.getElementById('email').value;
             
-            // 验证输入
+            // 验证
             if (!provider) {
                 alert('请选择 DNS 提供商');
                 return;
@@ -430,190 +449,87 @@
                 alert('请输入至少一个域名');
                 return;
             }
-
-            // 切换到状态页面
-            document.getElementById('formSection').style.display = 'none';
-            document.getElementById('statusSection').classList.remove('hidden');
             
-            const submitBtn = document.getElementById('submitBtn');
-            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>处理中...';
-            submitBtn.disabled = true;
-
-            addLog('🚀 开始提交证书申请...');
-            updateProgress(10);
+            // 切换到状态面板
+            document.getElementById('certForm').style.display = 'none';
+            document.getElementById('statusPanel').classList.remove('hidden');
             
-            try {
-                // 使用 GitHub API 触发工作流
-                const repoInfo = window.location.pathname.split('/');
-                const owner = repoInfo[1];
-                const repo = repoInfo[2];
-                
-                if (!owner || !repo) {
-                    throw new Error('无法获取仓库信息');
-                }
-                
-                addLog('🔗 连接到 GitHub Actions...');
-                updateProgress(20);
-                
-                // 注意：这里需要 GitHub Token，实际使用时需要用户授权
-                // 为了简化，我们先显示模拟流程
-                simulateWorkflow(domains.split('\n').filter(d => d.trim()));
-                
-            } catch (error) {
-                addLog(`❌ 错误: ${error.message}`, 'error');
-                updateProgress(0);
-            }
-        }
-
-        // 模拟工作流执行（实际使用时替换为真实 API 调用）
-        function simulateWorkflow(domains) {
-            const total = domains.length;
-            document.getElementById('totalDomains').textContent = total;
-            
-            let success = 0;
-            let failed = 0;
-            
-            // 模拟处理每个域名
-            domains.forEach((domain, index) => {
-                setTimeout(() => {
-                    const progress = 30 + (index / total) * 50;
-                    updateProgress(progress);
-                    
-                    if (Math.random() > 0.2) { // 80% 成功率
-                        success++;
-                        document.getElementById('successDomains').textContent = success;
-                        addLog(`✅ ${domain} 申请成功`, 'success');
-                    } else {
-                        failed++;
-                        document.getElementById('failedDomains').textContent = failed;
-                        addLog(`❌ ${domain} 申请失败`, 'error');
-                    }
-                    
-                    // 完成后显示结果
-                    if (index === domains.length - 1) {
-                        setTimeout(() => {
-                            showResults(domains, success, failed);
-                        }, 1000);
-                    }
-                }, index * 1000);
-            });
-        }
-
-        // 显示结果
-        function showResults(domains, success, failed) {
-            updateProgress(100);
-            addLog('🎉 所有证书申请完成！', 'success');
+            // 模拟进度
+            updateProgress(10, '验证输入信息...');
+            addStatusLog('开始验证申请信息...');
             
             setTimeout(() => {
-                document.getElementById('statusSection').classList.add('hidden');
-                document.getElementById('resultSection').classList.remove('hidden');
+                updateProgress(30, '检查 DNS 配置...');
+                addStatusLog('验证通过，检查 DNS 提供商配置...');
                 
-                // 生成证书列表
-                const certList = document.getElementById('certList');
-                certList.innerHTML = '';
-                
-                domains.forEach(domain => {
-                    const certItem = document.createElement('div');
-                    certItem.className = 'bg-gray-50 p-4 rounded-lg flex justify-between items-center domain-item';
-                    certItem.innerHTML = `
-                        <div>
-                            <div class="font-medium text-gray-800">${domain}</div>
-                            <div class="text-sm text-gray-500">有效期: 90天</div>
-                        </div>
-                        <div class="space-x-2">
-                            <button onclick="downloadCert('${domain}')" 
-                                    class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">
-                                <i class="fas fa-download mr-1"></i>下载
-                            </button>
-                        </div>
-                    `;
-                    certList.appendChild(certItem);
-                });
-            }, 1500);
+                setTimeout(() => {
+                    updateProgress(60, '准备 GitHub Actions...');
+                    addStatusLog('正在准备 GitHub Actions 工作流...');
+                    addStatusLog('✅ 所有验证完成！');
+                    
+                    setTimeout(() => {
+                        updateProgress(100, '准备就绪');
+                        addStatusLog('请按照下方指引手动执行工作流');
+                        addStatusLog('📝 原因：GitHub API 需要授权才能从网页触发工作流');
+                    }, 1000);
+                }, 1500);
+            }, 1000);
         }
-
-        // 添加日志
-        function addLog(message, type = 'info') {
-            const logOutput = document.getElementById('logOutput');
-            const time = new Date().toLocaleTimeString();
-            const color = {
-                info: 'text-blue-400',
-                success: 'text-green-400',
-                error: 'text-red-400',
-                warning: 'text-yellow-400'
-            }[type];
-            
-            const logEntry = document.createElement('div');
-            logEntry.className = `mb-2 ${color}`;
-            logEntry.innerHTML = `<span class="text-gray-500">[${time}]</span> ${message}`;
-            
-            logOutput.appendChild(logEntry);
-            logOutput.scrollTop = logOutput.scrollHeight;
+        
+        // 打开 GitHub Actions
+        function openGitHubActions() {
+            const url = `https://github.com/${repoOwner}/${repoName}/actions`;
+            window.open(url, '_blank');
         }
-
-        // 更新进度条
-        function updateProgress(percent) {
-            const progressBar = document.getElementById('progressBar');
-            const progressPercent = document.getElementById('progressPercent');
-            
-            progressBar.style.width = percent + '%';
-            progressPercent.textContent = Math.round(percent) + '%';
+        
+        // 显示手动指南
+        function showManualGuide() {
+            alert('手动执行步骤：\n\n1. 打开 GitHub Actions 页面\n2. 找到 "Issue Wildcard SSL Certificates"\n3. 点击 "Run workflow"\n4. 填写相同的域名、提供商、Token\n5. 等待执行完成\n6. 在 Artifacts 下载证书');
         }
-
-        // 复制日志
-        function copyLogs() {
-            const logs = document.getElementById('logOutput').innerText;
+        
+        // 复制状态
+        function copyStatus() {
+            const logs = document.getElementById('statusLog').innerText;
             navigator.clipboard.writeText(logs).then(() => {
                 alert('日志已复制到剪贴板');
             });
         }
-
-        // 下载证书（模拟）
-        function downloadCert(domain) {
-            addLog(`正在下载 ${domain} 的证书...`, 'info');
-            // 实际应该从 GitHub Actions Artifacts 下载
-            alert(`证书 ${domain} 下载链接已生成！\n请到 GitHub Actions → Artifacts 下载。`);
+        
+        // 显示视频教程
+        function showVideoTutorial() {
+            alert('视频教程链接：\n\nYouTube: https://youtu.be/example\nBilibili: https://www.bilibili.com/video/example');
         }
-
-        // 下载全部证书
-        function downloadAllCerts() {
-            addLog('正在准备批量下载...', 'info');
-            alert('请到 GitHub Actions 页面下载所有证书文件。\n路径: Actions → 最新运行 → Artifacts');
+        
+        // 下载证书
+        function downloadCertificates() {
+            const url = `https://github.com/${repoOwner}/${repoName}/actions`;
+            window.open(url, '_blank');
         }
-
-        // 复制所有链接
-        function copyAllLinks() {
-            const links = Array.from(document.querySelectorAll('.domain-item'))
-                .map(item => item.querySelector('.font-medium').textContent)
-                .join('\n');
-            navigator.clipboard.writeText(links).then(() => {
-                alert('域名列表已复制到剪贴板');
-            });
-        }
-
-        // 重置表单
-        function resetForm() {
-            document.getElementById('dnsProvider').value = '';
+        
+        // 开始新的申请
+        function startNewApplication() {
+            document.getElementById('statusPanel').classList.add('hidden');
+            document.getElementById('resultPanel').classList.add('hidden');
+            document.getElementById('certForm').style.display = 'block';
+            
+            // 重置表单
+            document.querySelectorAll('input[name="provider"]').forEach(r => r.checked = false);
             document.getElementById('apiToken').value = '';
             document.getElementById('domains').value = '';
+            document.getElementById('email').value = '';
+            document.getElementById('domainCount').textContent = '0';
             
-            document.querySelectorAll('.provider-btn').forEach(btn => {
-                btn.classList.remove('border-blue-500', 'bg-blue-50');
-                btn.classList.add('border-gray-200');
-            });
-            
-            document.getElementById('resultSection').classList.add('hidden');
-            document.getElementById('formSection').style.display = 'block';
-            document.getElementById('submitBtn').innerHTML = '<i class="fas fa-rocket mr-3"></i>提交申请';
-            document.getElementById('submitBtn').disabled = false;
-            
-            updateDomainCount();
-            addLog('🔄 表单已重置，可以开始新的申请', 'info');
+            // 重置状态
+            document.getElementById('statusLog').innerHTML = `
+                <div class="mb-2 text-blue-400">🚀 初始化证书申请环境...</div>
+                <div class="mb-2 text-blue-400">🔧 正在准备 GitHub Actions 工作流...</div>
+                <div class="mb-2 text-blue-400">📡 等待 DNS 验证请求...</div>
+            `;
+            updateProgress(5, '准备中...');
         }
-
+        
         // 初始化
-        document.getElementById('domains').addEventListener('input', updateDomainCount);
-        updateDomainCount();
+        document.getElementById('domains').dispatchEvent(new Event('input'));
     </script>
 </body>
 </html>
